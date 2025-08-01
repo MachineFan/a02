@@ -1,21 +1,66 @@
 package main
 
 import (
-  "fmt"
+	"a02/db"
+	"log"
+	"net/http"
+
+	"github.com/gin-gonic/gin"
 )
 
-//TIP <p>To run your code, right-click the code and select <b>Run</b>.</p> <p>Alternatively, click
-// the <icon src="AllIcons.Actions.Execute"/> icon in the gutter and select the <b>Run</b> menu item from here.</p>
-
 func main() {
-  //TIP <p>Press <shortcut actionId="ShowIntentionActions"/> when your caret is at the underlined text
-  // to see how GoLand suggests fixing the warning.</p><p>Alternatively, if available, click the lightbulb to view possible fixes.</p>
-  s := "gopher"
-  fmt.Printf("Hello and welcome, %s!\n", s)
+	r := gin.Default()
+	r.GET("/ping", func(c *gin.Context) {
+		c.JSON(http.StatusOK, gin.H{
+			"message": "pong",
+		})
+	})
+	r.POST("/addTwoNumber", func(c *gin.Context) {
+		// 接口参数获取
+		number01 := c.PostForm("number1")
+		number02 := c.PostForm("number2")
+		sum := number01 + number02
 
-  for i := 1; i <= 5; i++ {
-	//TIP <p>To start your debugging session, right-click your code in the editor and select the Debug option.</p> <p>We have set one <icon src="AllIcons.Debugger.Db_set_breakpoint"/> breakpoint
-	// for you, but you can always add more by pressing <shortcut actionId="ToggleLineBreakpoint"/>.</p>
-	fmt.Println("i =", 100/i)
-  }
+		// 接口参数获取
+		//params := c.Request.URL.Query()
+		//log.Println("Params:", params)
+		//调用数据库函数
+		resultFlag := saveResult(sum)
+		if true == resultFlag {
+			//接口返回数据组装
+			c.JSON(http.StatusOK, gin.H{
+				"message": "Data saved successfully",
+			})
+		} else {
+			c.JSON(http.StatusExpectationFailed, gin.H{
+				"message": "Data saved failed!",
+			})
+		}
+	})
+	r.Run() // listen and serve on 0.0.0.0:8080 (for windows "localhost:8080")
+}
+
+func saveResult(result int) bool {
+	var flag bool = false
+	// Connect to the database
+	db, err := db.GetDBConnect()
+
+	//操作成功返回true，保存出错打印错误返回false
+	_, err = db.Exec("INSERT INTO add_result_tab (`result`) VALUES (?)", result)
+	if err != nil {
+		log.Println("do saveUser error:", err.Error())
+		flag = false
+	}
+
+	flag = true
+
+	defer db.Close()
+
+	// Make sure the connection is available
+	err = db.Ping()
+	if err != nil {
+		log.Println("do db.Ping() error:", err.Error())
+	}
+
+	return flag
 }
